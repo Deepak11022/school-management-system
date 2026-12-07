@@ -31,42 +31,39 @@ public class StudentController {
         this.studentService = studentService;
     }
 
-    /**
-     * GET /api/students                -> students (ownership-filtered)
-     * GET /api/students?sectionId=1    -> students of one section (ownership-filtered)
-     */
-    @GetMapping
-    @PreAuthorize("isAuthenticated()")
-    public List<StudentResponse> getAllStudents(@RequestParam(required = false) Long sectionId,
-                                                @AuthenticationPrincipal UserPrincipal principal) {
-        return studentService.findAll(sectionId, principal);
-    }
-
-    @GetMapping("/{id}")
-    @PreAuthorize("isAuthenticated()")
-    public StudentResponse getStudentById(@PathVariable Long id,
-                                          @AuthenticationPrincipal UserPrincipal principal) {
-        return studentService.findById(id, principal);
-    }
-
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMIN')")
-    public StudentResponse createStudent(@Valid @RequestBody StudentRequest request) {
+    public StudentResponse create(@Valid @RequestBody StudentRequest request) {
         return studentService.create(request);
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    public List<StudentResponse> findAll(@AuthenticationPrincipal UserPrincipal principal,
+                                         @RequestParam(required = false) Long sectionId,
+                                         @RequestParam(required = false) Long classId,
+                                         @RequestParam(required = false) Long academicYearId,
+                                         @RequestParam(required = false) String q) {
+        return studentService.findAll(principal, sectionId, classId, academicYearId, q);
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    public StudentResponse findById(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long id) {
+        return studentService.findById(principal, id);
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public StudentResponse updateStudent(@PathVariable Long id,
-                                         @Valid @RequestBody StudentRequest request) {
+    public StudentResponse update(@PathVariable Long id, @Valid @RequestBody StudentRequest request) {
         return studentService.update(id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasRole('ADMIN')")
-    public void deleteStudent(@PathVariable Long id) {
+    public void delete(@PathVariable Long id) {
         studentService.delete(id);
     }
 }

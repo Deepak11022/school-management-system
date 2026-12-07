@@ -1,0 +1,105 @@
+-- Phase 6 Fees Management. ADDITIVE ONLY. No DROP/ALTER/TRUNCATE/CLEAN. No baseline change.
+-- INR; integer minor units. Additive after V1 baseline + V2 attendance.
+-- `flyway clean` disabled. No destructive migration. ddl-auto=validate.
+
+CREATE TABLE fee_structures (
+    id                  BIGINT NOT NULL AUTO_INCREMENT,
+    name                VARCHAR(150) NOT NULL,
+    fee_type            VARCHAR(30) NOT NULL,
+    amount_minor_units  BIGINT NOT NULL,
+    currency            VARCHAR(3) NOT NULL DEFAULT 'INR',
+    frequency           VARCHAR(20) NOT NULL,
+    school_class_id     BIGINT NULL,
+    section_id          BIGINT NULL,
+    due_date_offset_days INT NULL,
+    active              BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at          DATETIME NOT NULL,
+    updated_at          DATETIME NULL,
+    version             BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    CONSTRAINT chk_fs_fee_type CHECK (fee_type IN
+        ('TUITION','ADMISSION','ANNUAL','TRANSPORT','LAB','EXAM','LIBRARY','MISCELLANEOUS','LATE_FEE','OTHER')),
+    CONSTRAINT chk_fs_amount CHECK (amount_minor_units >= 0),
+    CONSTRAINT chk_fs_frequency CHECK (frequency IN ('ONE_TIME','MONTHLY','QUARTERLY','ANNUAL','PER_TERM')),
+    CONSTRAINT fk_fs_class FOREIGN KEY (school_class_id) REFERENCES classes(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_fs_section FOREIGN KEY (section_id) REFERENCES sections(id) ON DELETE RESTRICT,
+    INDEX idx_fs_class (school_class_id),
+    INDEX idx_fs_active (active),
+    INDEX idx_fs_type (fee_type)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE fee_assignments (
+    id                          BIGINT NOT NULL AUTO_INCREMENT,
+    student_id                  BIGINT NOT NULL,
+    fee_structure_id            BIGINT NOT NULL,
+    period                      VARCHAR(20) NOT NULL,
+    assigned_amount_minor_units BIGINT NOT NULL,
+    currency                    VARCHAR(3) NOT NULL DEFAULT 'INR',
+    due_date                    DATE NOT NULL,
+    status                      VARCHAR(20) NOT NULL,
+    assigned_by                 BIGINT NULL,
+    created_at                  DATETIME NOT NULL,
+    updated_at                  DATETIME NULL,
+    version                     BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_fee_assignment_student_structure_period UNIQUE (student_id, fee_structure_id, period),
+    CONSTRAINT chk_fa_amount CHECK (assigned_amount_minor_units >= 0),
+    CONSTRAINT chk_fa_status CHECK (status IN ('PENDING','PARTIAL','PAID','OVERDUE','CANCELLED','WAIVED')),
+    CONSTRAINT fk_fa_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_fa_structure FOREIGN KEY (fee_structure_id) REFERENCES fee_structures(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_fa_assigned_by FOREIGN KEY (assigned_by) REFERENCES users(id) ON DELETE SET NULL,
+    INDEX idx_fa_student (student_id),
+    INDEX idx_fa_status_due (status, due_date),
+    INDEX idx_fa_structure (fee_structure_id),
+    INDEX idx_fa_period (period)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE payments (
+    id                  BIGINT NOT NULL AUTO_INCREMENT,
+    fee_assignment_id   BIGINT NOT NULL,
+    student_id          BIGINT NOT NULL,
+    amount_minor_units  BIGINT NOT NULL,
+    currency            VARCHAR(3) NOT NULL DEFAULT 'INR',
+    payment_type        VARCHAR(20) NOT NULL DEFAULT 'PAYMENT',
+    direction           VARCHAR(20) NOT NULL DEFAULT 'INCREASE_COLLECTED',
+    paid_on             DATE NOT NULL,
+    method              VARCHAR(20) NOT NULL,
+    external_reference  VARCHAR(100) NULL,
+    idempotency_key     VARCHAR(100) NOT NULL,
+    recorded_by         BIGINT NULL,
+    reverses_payment_id BIGINT NULL,
+    reason              VARCHAR(500) NULL,
+    notes               TEXT NULL,
+    created_at          DATETIME NOT NULL,
+    version             BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_payments_idempotency UNIQUE (idempotency_key),
+    CONSTRAINT chk_pay_amount CHECK (amount_minor_units > 0),
+    CONSTRAINT chk_pay_type CHECK (payment_type IN ('PAYMENT','REFUND','ADJUSTMENT')),
+    CONSTRAINT chk_pay_direction CHECK (direction IN ('INCREASE_COLLECTED','DECREASE_COLLECTED')),
+    CONSTRAINT chk_pay_method CHECK (method IN ('CASH','BANK','CARD','UPI','CHEQUE','OTHER')),
+    CONSTRAINT fk_pay_assignment FOREIGN KEY (fee_assignment_id) REFERENCES fee_assignments(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_pay_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_pay_recorded_by FOREIGN KEY (recorded_by) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_pay_reverses FOREIGN KEY (reverses_payment_id) REFERENCES payments(id) ON DELETE RESTRICT,
+    INDEX idx_pay_assignment (fee_assignment_id),
+    INDEX idx_pay_student (student_id),
+    INDEX idx_pay_paid_on (paid_on),
+    INDEX idx_pay_idempotency (idempotency_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE payment_receipts (
+    id              BIGINT NOT NULL AUTO_INCREMENT,
+    payment_id      BIGINT NOT NULL,
+    receipt_number  VARCHAR(60) NOT NULL,
+    issued_at       DATETIME NOT NULL,
+    issued_by       BIGINT NULL,
+    pdf_path        VARCHAR(255) NULL,
+    snapshot        TEXT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_receipt_payment UNIQUE (payment_id),
+    CONSTRAINT uq_receipt_number UNIQUE (receipt_number),
+    CONSTRAINT fk_receipt_payment FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_receipt_issued_by FOREIGN KEY (issued_by) REFERENCES users(id) ON DELETE SET NULL,
+    INDEX idx_receipt_number (receipt_number)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

@@ -62,4 +62,6 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
                          @Param("active") Boolean active,
                          @Param("sectionId") Long sectionId,
                          @Param("subjectId") Long subjectId);
+
+    List<Teacher> findTop5ByOrderByCreatedAtDesc();
 }

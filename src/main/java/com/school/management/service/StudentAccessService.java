@@ -9,6 +9,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * Student data-ownership / authorization checks (Phase 3, IDOR prevention),
@@ -115,5 +116,40 @@ public class StudentAccessService {
         if (!canReadStudent(principal, student)) {
             throw new AccessDeniedException("Access denied: you may not access this student record");
         }
+    }
+
+    /** Alias used by the student service for a single-record read check. */
+    public void requireCanAccessStudent(UserPrincipal principal, Student student) {
+        assertCanReadStudent(principal, student);
+    }
+
+    /** Predicate form used to filter student collections by the caller's read access. */
+    public Predicate<Student> canAccessStudent(UserPrincipal principal) {
+        return student -> canReadStudent(principal, student);
+    }
+
+    /**
+     * Section-level read access: ADMIN may read any section; a TEACHER may read
+     * only sections assigned to their (active) teacher profile.
+     */
+    public void requireCanAccessSection(UserPrincipal principal, Long sectionId) {
+        if (principal == null || sectionId == null) {
+            throw new AccessDeniedException("Access denied: you may not access this section");
+        }
+        if (isAdmin(principal)) {
+            return;
+        }
+        if (isTeacher(principal)) {
+            var teacherOpt = teacherRepository.findByUser_Id(principal.getId());
+            if (teacherOpt.isPresent()) {
+                Teacher teacher = teacherOpt.get();
+                boolean permitted = Boolean.TRUE.equals(teacher.getActive())
+                        && teacher.getSections().stream().anyMatch(s -> sectionId.equals(s.getId()));
+                if (permitted) {
+                    return;
+                }
+            }
+        }
+        throw new AccessDeniedException("Access denied: you may not access this section");
     }
 }

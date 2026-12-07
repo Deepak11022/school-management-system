@@ -31,3 +31,12 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Frontend Environment ###
+frontend/.env
+
+# Docker / local env secrets
+.env
+.env.*
+!.env.example
+

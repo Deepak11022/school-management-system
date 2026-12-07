@@ -95,4 +95,9 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
     List<Object[]> countBySectionStudentStatus(@Param("sectionId") Long sectionId,
                                                @Param("from") LocalDate from,
                                                @Param("to") LocalDate to);
+
+    long countByAttendanceDate(LocalDate attendanceDate);
+
+    long countByAttendanceDateAndStatus(LocalDate attendanceDate, com.school.management.entity.AttendanceStatus status);
 }
+

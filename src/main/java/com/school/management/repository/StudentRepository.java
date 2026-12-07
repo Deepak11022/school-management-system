@@ -12,6 +12,26 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 
     boolean existsByAdmissionNumber(String admissionNumber);
 
+    boolean existsByAdmissionNumberAndIdNot(String admissionNumber, Long id);
+
+    Optional<Student> findByRollNumber(String rollNumber);
+
+    boolean existsByRollNumber(String rollNumber);
+
+    boolean existsByRollNumberAndIdNot(String rollNumber, Long id);
+
+    boolean existsByRollNumberAndAcademicYear_Id(String rollNumber, Long academicYearId);
+
+    boolean existsByRollNumberAndAcademicYear_IdAndIdNot(String rollNumber, Long academicYearId, Long id);
+
+    boolean existsByRollNumberAndAcademicYearIsNull(String rollNumber);
+
+    boolean existsByRollNumberAndAcademicYearIsNullAndIdNot(String rollNumber, Long id);
+
+    boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
+
     Optional<Student> findByUser_Id(Long userId);
 
     List<Student> findBySection_IdOrderByFirstNameAscLastNameAsc(Long sectionId);
@@ -23,4 +43,10 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     List<Student> findBySection_SchoolClass_IdOrderByFirstNameAscLastNameAsc(Long classId);
 
     long countBySection_SchoolClass_Id(Long classId);
+
+    List<Student> findTop5ByOrderByCreatedAtDesc();
+
+    List<Student> findByAcademicYear_IdOrderByFirstNameAscLastNameAsc(Long academicYearId);
+
+    List<Student> findBySection_IdAndAcademicYear_IdOrderByFirstNameAscLastNameAsc(Long sectionId, Long academicYearId);
 }
